@@ -243,6 +243,9 @@ def main() -> None:
         if books:
             st.header("3. Choisir un livre")
             selected_book = st.selectbox("Livre à consulter", books)
+            if st.session_state.get("active_book") != selected_book:
+                st.session_state["active_book"] = selected_book
+                st.session_state["chat_history"] = []
             pdf_bytes = st.session_state.get("indexed_pdfs", {}).get(selected_book)
             if pdf_bytes:
                 st.download_button(
@@ -275,8 +278,8 @@ def main() -> None:
                 st.markdown(message["content"])
                 if message.get("sources"):
                     with st.expander("Voir les passages sources"):
-                        for source in message["sources"]:
-                            st.markdown(f"**{source['book']} — page {source['page']}**")
+                        for source_index, source in enumerate(message["sources"], start=1):
+                            st.markdown(f"**[Source {source_index}] {source['book']} — page {source['page']}**")
                             st.write(source["text"])
 
         question = st.chat_input(f"Que voulez-vous savoir sur {selected_book} ?")
@@ -290,8 +293,8 @@ def main() -> None:
                         answer = generate_answer(client, question, passages)
                     st.markdown(answer)
                     with st.expander("Voir les passages sources"):
-                        for source in passages:
-                            st.markdown(f"**{source['book']} — page {source['page']}**")
+                        for source_index, source in enumerate(passages, start=1):
+                            st.markdown(f"**[Source {source_index}] {source['book']} — page {source['page']}**")
                             st.write(source["text"])
                     history.extend([
                         {"role": "user", "content": question},
