@@ -38,7 +38,7 @@ export OPENAI_API_KEY="votre-cle-api"
 streamlit run app.py
 ```
 
-Puis ouvrez l'adresse locale indiquée par Streamlit. La clé API peut aussi être saisie dans la barre latérale; elle reste alors dans la session du navigateur et n'est pas écrite dans un fichier par l'application.
+Puis ouvrez l'adresse locale indiquée par Streamlit. La clé API peut aussi être saisie dans la barre latérale; elle reste associée à la session Streamlit et l'application ne l'écrit dans aucun fichier.
 
 ## Utilisation
 
