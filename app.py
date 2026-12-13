@@ -4,6 +4,7 @@ import hashlib
 import math
 import os
 import re
+import time
 from io import BytesIO
 from typing import Any
 
@@ -17,6 +18,7 @@ ANSWER_MODEL = "gemini-3.5-flash-lite"
 CHUNK_SIZE = 1_200
 CHUNK_OVERLAP = 180
 TOP_K = 5
+EMBED_REQUEST_INTERVAL_SECONDS = 1.0
 
 
 def clean_text(text: str) -> str:
@@ -79,12 +81,20 @@ def embed_texts(
     task_type: str = "RETRIEVAL_DOCUMENT",
 ) -> list[list[float]]:
     vectors: list[list[float]] = []
+    last_request_at: float | None = None
     for start in range(0, len(texts), 32):
+        if last_request_at is not None:
+            elapsed = time.monotonic() - last_request_at
+            wait = EMBED_REQUEST_INTERVAL_SECONDS - elapsed
+            if wait > 0:
+                time.sleep(wait)
+
         response = client.models.embed_content(
             model=EMBEDDING_MODEL,
             contents=texts[start : start + 32],
             config=types.EmbedContentConfig(task_type=task_type),
         )
+        last_request_at = time.monotonic()
         vectors.extend(item.values for item in (response.embeddings or []))
     return vectors
 
@@ -228,7 +238,20 @@ def main() -> None:
                             for warning in warnings:
                                 st.warning(warning)
                 except Exception as exc:
-                    st.error(f"Échec de l'indexation : {exc}")
+                    error_text = str(exc)
+                    if (
+                        getattr(exc, "code", None) == 429
+                        or "RESOURCE_EXHAUSTED" in error_text
+                        or "429" in error_text
+                    ):
+                        st.error(
+                            "Quota Gemini d'embeddings atteint. L'application espace maintenant "
+                            "les appels, mais le quota est partagé par tout le projet Google. "
+                            "Attendez au moins 25 secondes puis relancez l'indexation. "
+                            f"Détail : {error_text}"
+                        )
+                    else:
+                        st.error(f"Échec de l'indexation : {error_text}")
 
         if st.session_state.get("indexed_fingerprint") != current_fingerprint:
             st.session_state.pop("indexed_chunks", None)
